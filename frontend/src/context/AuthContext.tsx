@@ -11,7 +11,7 @@ interface User {
 interface AuthContextType {
     user: User | null;
     isAuthenticated: boolean;
-    login: (token: string, refresh: string) => void;
+    login: (token: string, refresh: string, userData?: User) => Promise<void>;
     logout: () => void;
     loading: boolean;
 }
@@ -42,10 +42,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         checkAuth();
     }, []);
 
-    const login = (token: string, refresh: string) => {
+    const login = async (token: string, refresh: string, userData?: User) => {
         localStorage.setItem('access', token);
         localStorage.setItem('refresh', refresh);
-        checkAuth(); // Fetch user details after login
+        if (userData) {
+            setUser(userData);
+            setLoading(false);
+            return;
+        }
+        await checkAuth(); // Fetch user details if not included in login payload
     };
 
     const logout = () => {

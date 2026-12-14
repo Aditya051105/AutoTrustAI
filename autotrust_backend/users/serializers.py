@@ -21,6 +21,13 @@ class UserSerializer(serializers.ModelSerializer):
         )
         return user
 
+DEMO_DEFAULT_ROLES = {
+    'demo_seller': 'SELLER',
+    'demo_mechanic': 'MECHANIC',
+    'demo_buyer': 'BUYER',
+}
+
+
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
     @classmethod
     def get_token(cls, user):
@@ -30,5 +37,12 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
 
     def validate(self, attrs):
         data = super().validate(attrs)
+        default_role = DEMO_DEFAULT_ROLES.get(self.user.username)
+        if default_role and self.user.role != default_role:
+            self.user.role = default_role
+            self.user.save(update_fields=['role'])
+            refresh = self.get_token(self.user)
+            data['refresh'] = str(refresh)
+            data['access'] = str(refresh.access_token)
         data['user'] = UserSerializer(self.user).data
         return data

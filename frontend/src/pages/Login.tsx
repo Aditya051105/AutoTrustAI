@@ -17,7 +17,7 @@ const Login = () => {
         setIsLoading(true);
         try {
             const res = await api.post('/users/login/', { username: user, password: pass });
-            login(res.data.access, res.data.refresh);
+            await login(res.data.access, res.data.refresh, res.data.user);
             navigate('/');
         } catch (err: unknown) {
             setError('Invalid username or password. Please verify credentials.');

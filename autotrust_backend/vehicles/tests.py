@@ -1,3 +1,5 @@
+import json
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
@@ -95,3 +97,95 @@ class AutoTrustComprehensiveTests(TestCase):
         })
         self.assertEqual(accept_res.status_code, 200)
         self.assertEqual(accept_res.data['status'], 'ACCEPTED')
+
+    def test_mechanic_3d_model_upload_and_role_restriction(self):
+        """Only mechanics can upload 3D scans and damage highlights; buyers/sellers can read them."""
+        inspection = Inspection.objects.create(
+            vehicle=self.vehicle,
+            mechanic=self.mechanic,
+            status='IN_PROGRESS',
+        )
+
+        highlights = [
+            {
+                'id': 'dmg-1',
+                'part': 'Front Bumper',
+                'severity': 'MODERATE',
+                'note': 'Visible scuff mark on front bumper corner.',
+                'repair_cost': 2500,
+                'position': [0.4, 0.36, 2.02],
+            }
+        ]
+        fake_glb = SimpleUploadedFile('scan.glb', b'glTF\x02\x00\x00\x00', content_type='model/gltf-binary')
+
+        # Non-mechanics (Buyer & Seller) must be blocked from uploading/editing 3D inspection data
+        for non_mech in (self.buyer, self.seller):
+            self.client.force_authenticate(user=non_mech)
+            blocked_res = self.client.put(f'/api/inspections/mechanic/{inspection.id}/', {
+                'status': 'COMPLETED',
+                'damage_highlights': json.dumps(highlights),
+            })
+            self.assertEqual(blocked_res.status_code, 403)
+
+        # Mechanic uploads .glb 3D model & damage highlights
+        self.client.force_authenticate(user=self.mechanic)
+        upload_res = self.client.put(
+            f'/api/inspections/mechanic/{inspection.id}/',
+            {
+                'status': 'COMPLETED',
+                'engine_score': 90,
+                'transmission_score': 89,
+                'electrical_score': 92,
+                'exterior_score': 82,
+                'interior_score': 91,
+                'mechanic_notes': '3D scan uploaded with front bumper scuff marker.',
+                'damage_highlights': json.dumps(highlights),
+                'model_3d': fake_glb,
+            },
+            format='multipart',
+        )
+        self.assertEqual(upload_res.status_code, 200)
+        self.assertTrue(upload_res.data['model_3d_url'].endswith('.glb'))
+        self.assertEqual(len(upload_res.data['damage_highlights']), 1)
+
+        # Clean up uploaded test file
+        inspection.refresh_from_db()
+        if inspection.model_3d:
+            inspection.model_3d.delete(save=False)
+
+        # Buyer / Seller reads vehicle detail and receives 3D inspection payload
+        self.client.force_authenticate(user=self.buyer)
+        detail_res = self.client.get(f'/api/vehicles/{self.vehicle.id}/')
+        self.assertEqual(detail_res.status_code, 200)
+        latest = detail_res.data['latest_inspection']
+        self.assertIsNotNone(latest)
+        self.assertTrue(latest['model_3d_url'].endswith('.glb'))
+        self.assertEqual(latest['damage_highlights'][0]['part'], 'Front Bumper')
+
+    def test_role_switch_restrictions(self):
+        """Buyers/sellers can switch between BUYER and SELLER only; mechanics cannot switch."""
+        self.client.force_authenticate(user=self.buyer)
+        self.assertEqual(self.client.patch('/api/users/profile/', {'role': 'SELLER'}).status_code, 200)
+        self.assertEqual(self.client.patch('/api/users/profile/', {'role': 'BUYER'}).status_code, 200)
+        self.assertEqual(self.client.patch('/api/users/profile/', {'role': 'MECHANIC'}).status_code, 403)
+
+        self.client.force_authenticate(user=self.mechanic)
+        self.assertEqual(self.client.patch('/api/users/profile/', {'role': 'BUYER'}).status_code, 403)
+        self.assertEqual(self.client.patch('/api/users/profile/', {'role': 'SELLER'}).status_code, 403)
+
+    def test_demo_login_restores_expected_role(self):
+        """Demo accounts restore their canonical role on fresh login even if previously altered."""
+        demo_seller = User.objects.create_user(username='demo_seller', password='password123', role='MECHANIC')
+        demo_mechanic = User.objects.create_user(username='demo_mechanic', password='password123', role='SELLER')
+
+        res_seller = self.client.post('/api/users/login/', {'username': 'demo_seller', 'password': 'password123'})
+        self.assertEqual(res_seller.status_code, 200)
+        self.assertEqual(res_seller.data['user']['role'], 'SELLER')
+        demo_seller.refresh_from_db()
+        self.assertEqual(demo_seller.role, 'SELLER')
+
+        res_mech = self.client.post('/api/users/login/', {'username': 'demo_mechanic', 'password': 'password123'})
+        self.assertEqual(res_mech.status_code, 200)
+        self.assertEqual(res_mech.data['user']['role'], 'MECHANIC')
+        demo_mechanic.refresh_from_db()
+        self.assertEqual(demo_mechanic.role, 'MECHANIC')

@@ -18,7 +18,8 @@ import {
     Tag,
     ChevronDown,
     ChevronUp,
-    BarChart3
+    BarChart3,
+    Box
 } from 'lucide-react';
 
 interface Vehicle {
@@ -37,6 +38,10 @@ interface Vehicle {
     trust_score?: number | null;
     fair_market_value?: string | null;
     images?: Array<{ image_url: string }>;
+    latest_inspection?: {
+        model_3d_url?: string | null;
+        damage_highlights?: unknown[];
+    } | null;
 }
 
 interface Offer {
@@ -363,10 +368,11 @@ const SellerDashboard = () => {
                                             </Link>
                                             {v.is_verified ? (
                                                 <Link
-                                                    to={`/vehicle/${v.id}`}
+                                                    to={`/vehicle/${v.id}#inspection-3d`}
                                                     className="flex-1 text-center py-2 bg-emerald-500/80 hover:bg-emerald-500 text-white rounded font-bold text-[11px] uppercase tracking-wider transition flex items-center justify-center gap-1"
                                                 >
-                                                    Live Listing <ExternalLink className="w-3 h-3" />
+                                                    <Box className="w-3 h-3" />
+                                                    3D & Listing <ExternalLink className="w-3 h-3" />
                                                 </Link>
                                             ) : !v.has_inspection_booked ? (
                                                 <button

@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import api from '../api/axios';
+import { useAuth } from '../context/AuthContext';
+import Car3DInspector, { type DamageHighlight } from '../components/Car3DInspector';
 import { motion } from 'framer-motion';
 import { 
     ChevronLeft, 
@@ -20,16 +22,24 @@ interface Vehicle {
     model: string;
     variant: string;
     manufacturing_year: number;
+    color?: string;
     asking_price: string;
     is_verified: boolean;
     has_inspection_booked: boolean;
     trust_score: number | null;
     fair_market_value: string | null;
     images?: Array<{ image_url: string }>;
+    latest_inspection?: {
+        id: number;
+        status: string;
+        model_3d_url?: string | null;
+        damage_highlights?: DamageHighlight[];
+    } | null;
 }
 
 const VehicleStatus = () => {
     const { id } = useParams();
+    const { user } = useAuth();
     const [vehicle, setVehicle] = useState<Vehicle | null>(null);
     const [loading, setLoading] = useState(true);
 
@@ -201,6 +211,19 @@ const VehicleStatus = () => {
                             View Live Marketplace Listing →
                         </Link>
                     </motion.div>
+                )}
+
+                {/* Role-gated 3D Physical Inspection for Seller & Buyer */}
+                {user && ['SELLER', 'BUYER', 'ADMIN'].includes(user.role.trim().toUpperCase()) && vehicle.latest_inspection && (
+                    <div id="inspection-3d" className="mt-10">
+                        <Car3DInspector
+                            modelUrl={vehicle.latest_inspection.model_3d_url}
+                            vehicleLabel={`${vehicle.brand} ${vehicle.model} (${vehicle.manufacturing_year})`}
+                            vehicleColor={vehicle.color}
+                            highlights={vehicle.latest_inspection.damage_highlights || []}
+                            mode="view"
+                        />
+                    </div>
                 )}
             </motion.div>
         </div>

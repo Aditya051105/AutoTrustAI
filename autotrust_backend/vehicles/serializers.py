@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from autotrust_backend.utils import resolve_media_url
 from .models import Vehicle, VehicleImage, VehicleDocument
 from inspections.models import Inspection
 
@@ -11,13 +12,7 @@ class VehicleImageSerializer(serializers.ModelSerializer):
 
     def get_image_url(self, obj):
         if obj.image:
-            url = obj.image.url
-            request = self.context.get('request')
-            if request is not None:
-                return request.build_absolute_uri(url)
-            if url.startswith('http'):
-                return url
-            return f"http://localhost:8000{url}"
+            return resolve_media_url(obj.image, self.context.get('request')) or ''
         return obj.image_url or ''
 
 
@@ -51,6 +46,8 @@ class VehicleSerializer(serializers.ModelSerializer):
                 'interior_score': inspection.interior_score,
                 'electrical_score': inspection.electrical_score,
                 'mechanic_notes': inspection.mechanic_notes,
+                'model_3d_url': resolve_media_url(inspection.model_3d, self.context.get('request')),
+                'damage_highlights': inspection.damage_highlights or [],
                 'created_at': inspection.created_at
             }
         return None

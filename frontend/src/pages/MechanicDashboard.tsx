@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import api from '../api/axios';
 import { motion, AnimatePresence } from 'framer-motion';
+import Car3DInspector, { type DamageHighlight } from '../components/Car3DInspector';
 import { 
     Wrench, 
     CheckCircle2, 
@@ -9,7 +10,10 @@ import {
     Gauge, 
     Fuel, 
     MapPin, 
-    Sliders
+    Sliders,
+    Box,
+    Upload,
+    X
 } from 'lucide-react';
 
 interface Inspection {
@@ -22,6 +26,8 @@ interface Inspection {
     interior_score?: number | null;
     electrical_score?: number | null;
     mechanic_notes?: string;
+    model_3d_url?: string | null;
+    damage_highlights?: DamageHighlight[];
     created_at: string;
     mechanic_name?: string;
     vehicle_details?: {
@@ -33,6 +39,7 @@ interface Inspection {
         fuel_type: string;
         transmission: string;
         mileage: number;
+        color?: string;
         asking_price: string;
         location: string;
         seller_username?: string;
@@ -55,11 +62,21 @@ const MechanicDashboard = () => {
         interior: 88,
     });
     const [notes, setNotes] = useState('');
+    const [model3dFile, setModel3dFile] = useState<File | null>(null);
+    const [model3dPreviewUrl, setModel3dPreviewUrl] = useState<string | null>(null);
+    const [damageHighlights, setDamageHighlights] = useState<DamageHighlight[]>([]);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     useEffect(() => {
         fetchInspections();
     }, []);
+
+    useEffect(() => {
+        if (!model3dFile) return;
+        const objectUrl = URL.createObjectURL(model3dFile);
+        setModel3dPreviewUrl(objectUrl);
+        return () => URL.revokeObjectURL(objectUrl);
+    }, [model3dFile]);
 
     const fetchInspections = async () => {
         try {
@@ -83,6 +100,20 @@ const MechanicDashboard = () => {
             interior: inspection.interior_score || 88,
         });
         setNotes(inspection.mechanic_notes || 'All mechanical checkpoints inspected and verified against AutoTrust standards.');
+        setModel3dFile(null);
+        setModel3dPreviewUrl(inspection.model_3d_url || null);
+        setDamageHighlights(Array.isArray(inspection.damage_highlights) ? inspection.damage_highlights : []);
+    };
+
+    const handleModel3dChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const lower = file.name.toLowerCase();
+        if (!lower.endsWith('.glb') && !lower.endsWith('.gltf')) {
+            alert('Please upload a valid .glb or .gltf 3D vehicle model file.');
+            return;
+        }
+        setModel3dFile(file);
     };
 
     const applyPreset = (preset: 'pristine' | 'good' | 'average') => {
@@ -114,19 +145,25 @@ const MechanicDashboard = () => {
 
         try {
             setIsSubmitting(true);
-            await api.put(`/inspections/mechanic/${selectedInspection.id}/`, {
-                status: 'COMPLETED',
-                engine_score: scores.engine,
-                transmission_score: scores.transmission,
-                electrical_score: scores.electrical,
-                exterior_score: scores.exterior,
-                interior_score: scores.interior,
-                mechanic_notes: notes
-            });
+            const payload = new FormData();
+            payload.append('status', 'COMPLETED');
+            payload.append('engine_score', String(scores.engine));
+            payload.append('transmission_score', String(scores.transmission));
+            payload.append('electrical_score', String(scores.electrical));
+            payload.append('exterior_score', String(scores.exterior));
+            payload.append('interior_score', String(scores.interior));
+            payload.append('mechanic_notes', notes);
+            payload.append('damage_highlights', JSON.stringify(damageHighlights));
+            if (model3dFile) {
+                payload.append('model_3d', model3dFile);
+            }
+
+            await api.put(`/inspections/mechanic/${selectedInspection.id}/`, payload);
 
             setSelectedInspection(null);
+            setModel3dFile(null);
             fetchInspections();
-            alert("Diagnostic report submitted! AutoTrust AI Engine has synthesized the Trust Score and updated Market Valuation.");
+            alert("Diagnostic report, 3D model & damage highlights submitted! AutoTrust AI Engine updated the Trust Score and Valuation.");
         } catch (err: any) {
             console.error("Failed to submit inspection", err);
             alert(err.response?.data?.detail || "Failed to submit diagnostic report.");
@@ -330,15 +367,25 @@ const MechanicDashboard = () => {
                                         </div>
                                     </div>
 
-                                    <p className="text-xs text-slate-600 line-clamp-2 italic bg-slate-50/50 p-2.5 rounded-lg border border-slate-100 mb-4">
+                                    <p className="text-xs text-slate-600 line-clamp-2 italic bg-slate-50/50 p-2.5 rounded-lg border border-slate-100 mb-3">
                                         "{insp.mechanic_notes}"
                                     </p>
+
+                                    <div className="flex flex-wrap gap-1.5 mb-4">
+                                        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-md bg-blue-50 text-[#002c6c] border border-blue-200">
+                                            <Box className="w-3 h-3" />
+                                            {insp.model_3d_url ? 'Custom 3D Scan Uploaded' : '3D Chassis Ready'}
+                                        </span>
+                                        <span className="text-[10px] font-bold px-2.5 py-1 rounded-md bg-amber-50 text-amber-800 border border-amber-200">
+                                            {(insp.damage_highlights || []).length} Damage Highlight{(insp.damage_highlights || []).length === 1 ? '' : 's'}
+                                        </span>
+                                    </div>
 
                                     <button
                                         onClick={() => openInspectionModal(insp)}
                                         className="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 rounded-xl text-xs transition"
                                     >
-                                        Re-evaluate / Modify Scores
+                                        Re-evaluate / Update 3D & Scores
                                     </button>
                                 </motion.div>
                             );
@@ -355,7 +402,7 @@ const MechanicDashboard = () => {
                             initial={{ opacity: 0, scale: 0.95 }}
                             animate={{ opacity: 1, scale: 1 }}
                             exit={{ opacity: 0, scale: 0.95 }}
-                            className="bg-white rounded-3xl p-6 sm:p-8 max-w-2xl w-full shadow-2xl relative my-8 border border-slate-100 max-h-[90vh] overflow-y-auto"
+                            className="bg-white rounded-3xl p-6 sm:p-8 max-w-4xl w-full shadow-2xl relative my-8 border border-slate-100 max-h-[92vh] overflow-y-auto"
                         >
                             <button 
                                 onClick={() => setSelectedInspection(null)}
@@ -486,6 +533,67 @@ const MechanicDashboard = () => {
                                             className="w-full accent-blue-600 cursor-pointer"
                                         />
                                     </div>
+                                </div>
+
+                                {/* 3D Model Upload & Physical Damage Highlighter */}
+                                <div className="space-y-3 bg-slate-50 p-4 sm:p-5 rounded-2xl border border-slate-200">
+                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                        <div>
+                                            <h3 className="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
+                                                <Box className="w-4 h-4 text-[#002c6c]" />
+                                                3D Car Model Upload & Physical Damage Highlights
+                                            </h3>
+                                            <p className="text-[11px] text-slate-500 mt-0.5">
+                                                Upload a scanned .GLB/.GLTF 3D model (or inspect the built-in 3D chassis) and click on damaged panels to pin highlights for Buyers & Sellers.
+                                            </p>
+                                        </div>
+
+                                        <div className="flex items-center gap-2 shrink-0">
+                                            <label className="inline-flex items-center gap-1.5 bg-[#002c6c] hover:bg-[#001f4d] text-white px-3.5 py-2 rounded-lg text-xs font-bold cursor-pointer transition shadow-sm">
+                                                <Upload className="w-3.5 h-3.5" />
+                                                {model3dFile ? 'Replace .GLB/.GLTF' : 'Upload 3D Model (.GLB/.GLTF)'}
+                                                <input
+                                                    type="file"
+                                                    accept=".glb,.gltf"
+                                                    onChange={handleModel3dChange}
+                                                    className="hidden"
+                                                />
+                                            </label>
+                                            {model3dFile && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setModel3dFile(null);
+                                                        setModel3dPreviewUrl(selectedInspection.model_3d_url || null);
+                                                    }}
+                                                    className="p-2 bg-white border border-slate-300 hover:bg-slate-100 text-slate-600 rounded-lg transition"
+                                                    title="Clear selected 3D file"
+                                                >
+                                                    <X className="w-3.5 h-3.5" />
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    {(model3dFile || selectedInspection.model_3d_url) && (
+                                        <div className="text-[11px] font-semibold text-blue-800 bg-blue-50 border border-blue-200 px-3 py-1.5 rounded-lg flex items-center justify-between">
+                                            <span>
+                                                {model3dFile
+                                                    ? `Selected 3D scan: ${model3dFile.name} (${(model3dFile.size / 1024).toFixed(1)} KB)`
+                                                    : 'Using previously uploaded 3D scan file'}
+                                            </span>
+                                        </div>
+                                    )}
+
+                                    <Car3DInspector
+                                        modelUrl={model3dPreviewUrl}
+                                        vehicleLabel={`${selectedInspection.vehicle_details?.brand || ''} ${selectedInspection.vehicle_details?.model || ''} (${selectedInspection.vehicle_details?.manufacturing_year || ''})`}
+                                        vehicleColor={selectedInspection.vehicle_details?.color}
+                                        highlights={damageHighlights}
+                                        mode="edit"
+                                        onChangeHighlights={setDamageHighlights}
+                                        heightClassName="h-[320px] sm:h-[360px]"
+                                    />
                                 </div>
 
                                 {/* Notes Textarea */}

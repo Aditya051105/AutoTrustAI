@@ -27,6 +27,10 @@ class Inspection(models.Model):
     electrical_score = models.IntegerField(null=True, blank=True)
     
     mechanic_notes = models.TextField(blank=True)
+
+    # 3D physical inspection model (.glb / .gltf) & interactive damage pin highlights
+    model_3d = models.FileField(upload_to='inspection_3d_models/', null=True, blank=True)
+    damage_highlights = models.JSONField(default=list, blank=True)
     
     def __str__(self):
         return f"Inspection for {self.vehicle} - {self.status}"

@@ -2,14 +2,14 @@ import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import api from '../api/axios';
-import { 
-  ChevronLeft, 
-  ChevronRight, 
-  ShieldCheck, 
-  Star, 
-  Wrench, 
-  Gauge, 
-  ArrowRight, 
+import {
+  ChevronLeft,
+  ChevronRight,
+  ShieldCheck,
+  Star,
+  Wrench,
+  Gauge,
+  ArrowRight,
   Tag,
   Smartphone,
   Cpu,
@@ -66,22 +66,28 @@ const Home = () => {
     }
   };
 
-  // Hero carousel vehicles (use verified inventory or default showcase items)
-  const heroVehicles = vehicles.length > 0 ? vehicles.slice(0, 4) : [
+  // Hero carousel vehicles (prioritize BMW M5 showcase, then top verified inventory)
+  const prioritizedVehicles = [...vehicles].sort((a, b) => {
+    const aIsM5 = a.brand.toLowerCase() === 'bmw' && a.model.toLowerCase() === 'm5' ? 1 : 0;
+    const bIsM5 = b.brand.toLowerCase() === 'bmw' && b.model.toLowerCase() === 'm5' ? 1 : 0;
+    return bIsM5 - aIsM5;
+  });
+
+  const heroVehicles = prioritizedVehicles.length > 0 ? prioritizedVehicles.slice(0, 4) : [
     {
       id: 1,
-      brand: 'Ford',
-      model: 'EcoSport',
-      variant: 'Titanium S 1.5L Automatic',
-      manufacturing_year: 2022,
+      brand: 'BMW',
+      model: 'M5',
+      variant: 'Competition 4.4L V8 Twin-Turbo',
+      manufacturing_year: 2023,
       fuel_type: 'Petrol',
       transmission: 'Automatic',
-      mileage: 24000,
-      asking_price: '980000',
-      fair_market_value: '995000',
+      mileage: 14500,
+      asking_price: '16500000',
+      fair_market_value: '16800000',
       trust_score: 96,
-      location: 'Bengaluru, KA',
-      images: [{ image_url: 'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?w=1200&auto=format&fit=crop&q=85' }]
+      location: 'Mumbai, MH',
+      images: [{ image_url: 'https://images.unsplash.com/photo-1555215695-3004980ad54e?w=1200&auto=format&fit=crop&q=85' }]
     }
   ];
 
@@ -101,7 +107,7 @@ const Home = () => {
     if (activeSegment === 'SUVs') {
       filtered = vehicles.filter(v => ['EcoSport', 'Creta', 'Fortuner', 'Tucson', 'Kia Seltos'].some(k => v.model.toLowerCase().includes(k.toLowerCase())) || v.variant?.toLowerCase().includes('suv'));
     } else if (activeSegment === 'Sedans') {
-      filtered = vehicles.filter(v => ['Camry', 'City', '3 Series', 'Verna', 'Octavia', 'Ciaz'].some(k => v.model.toLowerCase().includes(k.toLowerCase())));
+      filtered = vehicles.filter(v => ['Camry', 'City', '3 Series', 'M5', 'Verna', 'Octavia', 'Ciaz'].some(k => v.model.toLowerCase().includes(k.toLowerCase())));
     } else if (activeSegment === 'Electric') {
       filtered = vehicles.filter(v => v.fuel_type === 'Electric');
     }
@@ -123,8 +129,8 @@ const Home = () => {
   };
 
 
-  const gridVehicles = vehicles.length >= 8 
-    ? vehicles.slice(0, 8) 
+  const gridVehicles = vehicles.length >= 8
+    ? vehicles.slice(0, 8)
     : vehicles;
 
   // Corner ribbon styles
@@ -469,11 +475,10 @@ const Home = () => {
                     <button
                       key={fuel}
                       onClick={() => handleFuelToggle(fuel)}
-                      className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider border transition ${
-                        active
+                      className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider border transition ${active
                           ? 'bg-white text-[#002c6c] border-white shadow-md'
                           : 'bg-white/10 text-white border-white/20 hover:bg-white/20'
-                      }`}
+                        }`}
                     >
                       {fuelIcons[fuel]}
                       {fuel}
@@ -515,11 +520,10 @@ const Home = () => {
                   <button
                     key={t}
                     onClick={() => setTransmission(t)}
-                    className={`px-5 py-2 rounded-lg text-xs font-bold uppercase tracking-wider border transition ${
-                      transmission === t
+                    className={`px-5 py-2 rounded-lg text-xs font-bold uppercase tracking-wider border transition ${transmission === t
                         ? 'bg-white text-[#002c6c] border-white'
                         : 'bg-white/10 text-white border-white/20 hover:bg-white/20'
-                    }`}
+                      }`}
                   >
                     {t}
                   </button>
@@ -560,11 +564,10 @@ const Home = () => {
               <button
                 key={tab}
                 onClick={() => setActiveSegment(tab)}
-                className={`px-4 py-2 rounded-md text-xs font-bold uppercase tracking-wider transition ${
-                  activeSegment === tab
+                className={`px-4 py-2 rounded-md text-xs font-bold uppercase tracking-wider transition ${activeSegment === tab
                     ? 'bg-[#002c6c] text-white shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
-                }`}
+                  }`}
               >
                 {tab}
               </button>

@@ -3,6 +3,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import api from '../api/axios';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
+import Car3DInspector, { type DamageHighlight } from '../components/Car3DInspector';
 import { 
     ShieldCheck, 
     Star, 
@@ -16,7 +17,9 @@ import {
     Sparkles, 
     Send,
     UserCheck,
-    Wrench
+    Wrench,
+    Box,
+    Lock
 } from 'lucide-react';
 
 interface InspectionReport {
@@ -28,6 +31,8 @@ interface InspectionReport {
     interior_score: number;
     electrical_score: number;
     mechanic_notes: string;
+    model_3d_url?: string | null;
+    damage_highlights?: DamageHighlight[];
 }
 
 interface Vehicle {
@@ -168,6 +173,9 @@ const VehicleDetail = () => {
     const askingVal = parseFloat(vehicle.asking_price || '0');
     const fmvVal = parseFloat(vehicle.fair_market_value || vehicle.asking_price || '0');
     const priceDiff = askingVal - fmvVal;
+    const normalizedRole = user?.role?.trim().toUpperCase() ?? '';
+    const canView3DInspection = Boolean(user && ['BUYER', 'SELLER', 'ADMIN'].includes(normalizedRole));
+    const isMechanicRole = Boolean(user && ['MECHANIC', 'MANAGER'].includes(normalizedRole));
 
     return (
         <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
@@ -179,6 +187,12 @@ const VehicleDetail = () => {
                 </Link>
 
                 <div className="flex items-center gap-2">
+                    {canView3DInspection && (
+                        <a href="#inspection-3d" className="text-xs bg-[#002c6c] hover:bg-[#001f4d] text-white font-bold px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 shadow-sm">
+                            <Box className="w-3.5 h-3.5" />
+                            3D Physical Inspection
+                        </a>
+                    )}
                     <Link to={`/status/${vehicle.id}`} className="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-3 py-1.5 rounded-lg transition flex items-center gap-1">
                         <Wrench className="w-3.5 h-3.5" />
                         Verification Timeline
@@ -301,6 +315,71 @@ const VehicleDetail = () => {
                                 </div>
                             </div>
                         </div>
+                    </div>
+
+                    {/* Role-Gated 3D Physical Inspection Viewer (Buyer & Seller) */}
+                    <div id="inspection-3d">
+                        {canView3DInspection ? (
+                            vehicle.latest_inspection ? (
+                                <Car3DInspector
+                                    modelUrl={vehicle.latest_inspection.model_3d_url}
+                                    vehicleLabel={`${vehicle.brand} ${vehicle.model} (${vehicle.manufacturing_year}) • ${vehicle.color}`}
+                                    vehicleColor={vehicle.color}
+                                    highlights={vehicle.latest_inspection.damage_highlights || []}
+                                    mode="view"
+                                />
+                            ) : (
+                                <div className="bg-white rounded-2xl border border-slate-200 p-6 text-center space-y-2 shadow-sm">
+                                    <Box className="w-8 h-8 text-[#002c6c] mx-auto opacity-80" />
+                                    <h3 className="text-sm font-black uppercase tracking-wider text-slate-800">
+                                        3D Physical Inspection Pending
+                                    </h3>
+                                    <p className="text-xs text-slate-500 max-w-md mx-auto">
+                                        A certified AutoTrust mechanic will upload the 3D scan and physical damage highlights once the physical inspection is completed.
+                                    </p>
+                                </div>
+                            )
+                        ) : isMechanicRole ? (
+                            <div className="bg-white rounded-2xl border border-slate-200 p-6 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
+                                <div className="flex items-center gap-3">
+                                    <div className="p-2.5 bg-blue-50 text-[#002c6c] rounded-xl">
+                                        <Wrench className="w-5 h-5" />
+                                    </div>
+                                    <div>
+                                        <h3 className="text-sm font-black text-slate-900">Mechanic Inspection Workspace</h3>
+                                        <p className="text-xs text-slate-500">
+                                            Upload 3D car scans and mark physical damage highlights from the Mechanic Studio.
+                                        </p>
+                                    </div>
+                                </div>
+                                <Link
+                                    to="/mechanic"
+                                    className="bg-[#002c6c] hover:bg-[#001f4d] text-white px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider shrink-0 transition"
+                                >
+                                    Open Mechanic Studio
+                                </Link>
+                            </div>
+                        ) : (
+                            <div className="bg-white rounded-2xl border border-slate-200 p-6 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
+                                <div className="flex items-center gap-3">
+                                    <div className="p-2.5 bg-slate-100 text-[#002c6c] rounded-xl">
+                                        <Lock className="w-5 h-5" />
+                                    </div>
+                                    <div>
+                                        <h3 className="text-sm font-black text-slate-900">3D Physical Inspection & Damage Map</h3>
+                                        <p className="text-xs text-slate-500">
+                                            Sign in as a Buyer or Seller to inspect the interactive 3D car model and mechanic damage highlights.
+                                        </p>
+                                    </div>
+                                </div>
+                                <Link
+                                    to="/login"
+                                    className="bg-[#002c6c] hover:bg-[#001f4d] text-white px-5 py-2 rounded-lg text-xs font-bold uppercase tracking-wider shrink-0 transition"
+                                >
+                                    Sign In
+                                </Link>
+                            </div>
+                        )}
                     </div>
                 </div>
 

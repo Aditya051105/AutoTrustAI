@@ -32,6 +32,35 @@ def populate():
     print("Creating Verified Cars...")
     vehicles_data = [
         {
+            'brand': 'BMW',
+            'model': 'M5',
+            'variant': 'Competition 4.4L V8 Twin-Turbo',
+            'manufacturing_year': 2023,
+            'registration_year': 2023,
+            'fuel_type': 'Petrol',
+            'transmission': 'Automatic',
+            'mileage': 14500,
+            'color': 'Marina Bay Blue',
+            'number_of_owners': 1,
+            'location': 'Mumbai, MH',
+            'asking_price': 16500000.00,
+            'is_verified': True,
+            'has_inspection_booked': True,
+            'trust_score': 96,
+            'fair_market_value': 16800000.00,
+            'recommended_selling_price': 16500000.00,
+            'repair_estimate': 0.00,
+            'image_url': 'https://images.unsplash.com/photo-1555215695-3004980ad54e?w=1200&auto=format&fit=crop&q=85',
+            'inspection': {
+                'engine_score': 97,
+                'transmission_score': 96,
+                'exterior_score': 95,
+                'interior_score': 96,
+                'electrical_score': 98,
+                'notes': 'Certified Pre-Owned Spotlight: Twin-turbo V8 compression optimal, M xDrive differential & carbon ceramics verified at 96/100.'
+            }
+        },
+        {
             'brand': 'Ford',
             'model': 'EcoSport',
             'variant': 'Titanium S 1.5L Automatic',
@@ -46,18 +75,18 @@ def populate():
             'asking_price': 980000.00,
             'is_verified': True,
             'has_inspection_booked': True,
-            'trust_score': 96,
+            'trust_score': 93,
             'fair_market_value': 995000.00,
             'recommended_selling_price': 980000.00,
             'repair_estimate': 0.00,
             'image_url': 'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?w=900&auto=format&fit=crop&q=80',
             'inspection': {
-                'engine_score': 97,
-                'transmission_score': 96,
-                'exterior_score': 94,
-                'interior_score': 96,
-                'electrical_score': 98,
-                'notes': 'Certified Pre-Owned Spotlight: 150-point physical check completed. Titanium trim powertrain in pristine condition.'
+                'engine_score': 94,
+                'transmission_score': 93,
+                'exterior_score': 92,
+                'interior_score': 94,
+                'electrical_score': 95,
+                'notes': '150-point physical check completed. Titanium trim powertrain in strong operating condition.'
             }
         },
         {
@@ -220,7 +249,26 @@ def populate():
 
         VehicleImage.objects.get_or_create(vehicle=v, image_url=img_url, defaults={'is_primary': True})
         
-        Inspection.objects.get_or_create(
+        sample_highlights = [
+            {
+                'id': f'dmg-{v.id}-1',
+                'part': 'Front Bumper',
+                'severity': 'LOW',
+                'note': 'Minor 3cm stone chip & clearcoat scuff; no structural impact.',
+                'repair_cost': 1500,
+                'position': [0.42, 0.38, 2.04],
+            },
+            {
+                'id': f'dmg-{v.id}-2',
+                'part': 'Rear Right Wheel',
+                'severity': 'LOW' if insp_data['exterior_score'] >= 90 else 'MODERATE',
+                'note': 'Light alloy curb rash along outer lip; tire tread at 82%.',
+                'repair_cost': 2000,
+                'position': [0.92, 0.34, -1.28],
+            },
+        ]
+
+        insp_obj, insp_created = Inspection.objects.get_or_create(
             vehicle=v,
             mechanic=mechanic,
             status='COMPLETED',
@@ -230,9 +278,13 @@ def populate():
                 'exterior_score': insp_data['exterior_score'],
                 'interior_score': insp_data['interior_score'],
                 'electrical_score': insp_data['electrical_score'],
-                'mechanic_notes': insp_data['notes']
+                'mechanic_notes': insp_data['notes'],
+                'damage_highlights': sample_highlights,
             }
         )
+        if not insp_created and not insp_obj.damage_highlights:
+            insp_obj.damage_highlights = sample_highlights
+            insp_obj.save()
 
     print("Creating Needs-Inspection Vehicles...")
     v_pending, _ = Vehicle.objects.get_or_create(
